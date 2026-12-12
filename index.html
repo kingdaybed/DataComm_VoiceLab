@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f3f0e8">
+    <meta name="description" content="Clean noisy recordings, detect notes, pitch, chords, key and tempo, and match voices against locally enrolled Straw Hat samples.">
+    <title>Straw Hat Voice Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="dsp.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="wordmark" href="#top" aria-label="Straw Hat Voice Lab home">
+        <span class="wordmark-icon" aria-hidden="true">SH</span>
+        <span>VOICE <b>LAB</b></span>
+      </a>
+      <div class="topbar-actions">
+        <div class="topbar-note"><span class="live-dot"></span> AUDIO TOOL / 002</div>
+        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch theme">
+          <span class="theme-icon" aria-hidden="true">☾</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="top" class="app-shell">
+      <!-- ============ COVER ============ -->
+      <section id="coverPage" class="cover-page" aria-labelledby="page-title">
+        <div class="cover-copy">
+          <p class="eyebrow">THE STRAW HAT ARCHIVE <span>·</span> LOCAL VOICE LAB</p>
+          <h1 id="page-title">Who’s on the <span>Den Den Mushi?</span></h1>
+          <p class="cover-description">Clean up noisy recordings, find the note, pitch and chord you’re hearing, and match a voice to the Straw Hat crew. Everything runs on your device.</p>
+          <button id="enterLabButton" class="cover-button" type="button">
+            <span>Open the voice lab</span>
+            <span class="cover-button-arrow" aria-hidden="true">→</span>
+          </button>
+          <ul class="cover-features" aria-label="Features">
+            <li>Noise &amp; hum removal</li>
+            <li>Live tuner</li>
+            <li>Chord, key &amp; tempo</li>
+            <li>YouTube / podcast loudness</li>
+            <li>Pause trimming</li>
+            <li>MIDI export</li>
+            <li>Voice match</li>
+          </ul>
+          <div class="cover-meta" aria-label="App information">
+            <span><b>3</b> lab tools</span>
+            <span><b>100%</b> local</span>
+            <span><b>108</b> chord types</span>
+          </div>
+        </div>
+
+        <div class="cover-art" aria-label="Den Den Mushi cover illustration">
+          <img src="den_den_mushi.jpg" alt="Den Den Mushi character" class="cover-art-image">
+          <div class="cover-art-index" aria-label="One Piece">ONE PIECE</div>
+          <div class="voice-frequency" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <p class="cover-art-label" aria-hidden="true">LISTENING<br>FOR A VOICE</p>
+        </div>
+      </section>
+
+      <!-- ============ LAB ============ -->
+      <div id="workbench" class="lab" hidden>
+        <div class="lab-bar">
+          <nav class="lab-tabs" role="tablist" aria-label="Lab tools">
+            <button id="tabStudio" class="lab-tab" type="button" role="tab" aria-selected="true" aria-controls="panelStudio" data-panel="panelStudio"><span>01</span>Clean studio</button>
+            <button id="tabMusic" class="lab-tab" type="button" role="tab" aria-selected="false" aria-controls="panelMusic" data-panel="panelMusic" tabindex="-1"><span>02</span>Pitch &amp; chords</button>
+            <button id="tabVoice" class="lab-tab" type="button" role="tab" aria-selected="false" aria-controls="panelVoice" data-panel="panelVoice" tabindex="-1"><span>03</span>Voice ID</button>
+          </nav>
+          <div class="clip-chip" title="Current clip"><span id="clipDot" class="clip-dot"></span><span id="clipLabel">No clip loaded</span></div>
+        </div>
+        <p id="status" class="status lab-status" role="status" aria-live="polite">Ready when you are. Load or record a clip in the Clean studio.</p>
+
+        <!-- ---------- 01 CLEAN STUDIO ---------- -->
+        <section id="panelStudio" class="workbench" role="tabpanel" aria-labelledby="tabStudio">
+          <div class="audio-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">01 / INPUT</p>
+                <h2>Recording</h2>
+              </div>
+              <span class="format-label">WAV · MP3 · M4A · WEBM · OGG</span>
+            </div>
+
+            <label class="drop-zone" for="audioInput">
+              <span class="drop-glyph" aria-hidden="true">↑</span>
+              <span class="drop-title">Choose an audio clip</span>
+              <span class="drop-detail">or drop a file here · up to 35 MB / 15 min</span>
+            </label>
+            <input id="audioInput" class="visually-hidden" type="file" accept="audio/*,video/mp4,video/webm">
+
+            <div class="record-row">
+              <button id="recordButton" class="button button-secondary" type="button">Record from microphone</button>
+              <label class="inline-check"><input id="micNoiseSuppression" type="checkbox"> Browser noise suppression</label>
+              <span id="recordingLabel" class="recording-label" hidden><i></i> REC <span id="recordingTime">0:00</span></span>
+            </div>
+
+            <div id="emptyState" class="empty-state">
+              <span class="empty-rule"></span>
+              <p>Your recording will appear here.</p>
+            </div>
+
+            <div id="audioTools" class="audio-tools" hidden>
+              <div class="file-line">
+                <div class="file-copy">
+                  <strong id="fileName">—</strong>
+                  <span id="fileMeta">—</span>
+                </div>
+                <a id="downloadButton" class="text-link" href="#" download>Download cleaned WAV</a>
+              </div>
+              <div class="view-row">
+                <div class="segmented" role="group" aria-label="Compare original and cleaned audio">
+                  <button id="abOriginal" type="button" aria-pressed="false">Original</button>
+                  <button id="abCleaned" type="button" aria-pressed="true">Cleaned</button>
+                </div>
+                <div class="segmented" role="group" aria-label="Display">
+                  <button id="viewWave" type="button" aria-pressed="true">Waveform</button>
+                  <button id="viewSpec" type="button" aria-pressed="false">Spectrogram</button>
+                </div>
+              </div>
+              <canvas id="waveform" class="waveform" aria-label="Waveform of the selected recording"></canvas>
+              <canvas id="spectrogram" class="spectrogram" aria-label="Spectrogram of the selected recording" hidden></canvas>
+              <audio id="audioPlayer" controls></audio>
+              <p id="processSummary" class="process-summary"></p>
+              <p class="hint">Shortcuts: <kbd>Space</kbd> play / pause · <kbd>B</kbd> switch original / cleaned.</p>
+            </div>
+          </div>
+
+          <aside class="profiles-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">02 / CLEANING CHAIN</p>
+                <h2>Noise &amp; distortion</h2>
+              </div>
+            </div>
+            <p class="section-copy">Pick a preset or fine-tune each stage. Changes re-process the clip automatically.</p>
+
+            <div class="chain">
+              <div class="chain-row">
+                <label for="presetSelect" class="chain-label">Preset<small>Starting point for your content</small></label>
+                <select id="presetSelect">
+                  <option value="voiceover">Voice-over / YouTube</option>
+                  <option value="podcast">Podcast / interview</option>
+                  <option value="music">Music &amp; singing</option>
+                  <option value="noisy">Noisy room / street</option>
+                  <option value="gentle">Gentle touch-up</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+              <div class="chain-row chain-row-stack">
+                <div class="denoise-row">
+                  <label for="denoiseSlider">Noise reduction</label>
+                  <input id="denoiseSlider" type="range" min="0" max="100" value="60">
+                  <output id="denoiseValue" for="denoiseSlider">60%</output>
+                </div>
+                <small id="noiseHint" class="chain-note">Learns the noise from the quietest moments, so no silent lead-in is needed.</small>
+              </div>
+              <div class="chain-row">
+                <label for="highpassToggle" class="chain-label">Rumble filter<small>Cuts wind, AC and desk thumps below 80 Hz</small></label>
+                <span class="switch"><input id="highpassToggle" type="checkbox" checked><i></i></span>
+              </div>
+              <div class="chain-row">
+                <label for="humSelect" class="chain-label">Hum remover<small>Electrical buzz from lights and cables</small></label>
+                <select id="humSelect">
+                  <option value="auto">Auto-detect</option>
+                  <option value="60">60 Hz</option>
+                  <option value="50">50 Hz</option>
+                  <option value="off">Off</option>
+                </select>
+              </div>
+              <div class="chain-row">
+                <label for="gateToggle" class="chain-label">Noise gate<small>Quiets the gaps between phrases</small></label>
+                <span class="switch"><input id="gateToggle" type="checkbox" checked><i></i></span>
+              </div>
+              <div class="chain-row">
+                <label for="trimToggle" class="chain-label">Trim long pauses<small>Auto jump-cut: pauses over 0.6 s become 0.25 s</small></label>
+                <span class="switch"><input id="trimToggle" type="checkbox"><i></i></span>
+              </div>
+              <div class="chain-row">
+                <label for="loudnessSelect" class="chain-label">Loudness target<small>Platform-ready volume, peaks held at −1 dB</small></label>
+                <select id="loudnessSelect">
+                  <option value="-14">−14 LUFS · YouTube, Spotify, TikTok</option>
+                  <option value="-16">−16 LUFS · Podcasts, Apple</option>
+                  <option value="-19">−19 LUFS · Quiet / mono podcast</option>
+                  <option value="-23">−23 LUFS · Broadcast (EBU R128)</option>
+                  <option value="off">Off · keep original level</option>
+                </select>
+              </div>
+            </div>
+            <button id="processButton" class="button button-primary" type="button" disabled>Apply cleaning</button>
+
+            <table class="meters" aria-label="Before and after measurements">
+              <thead><tr><th scope="col">Meter</th><th scope="col">Original</th><th scope="col">Cleaned</th></tr></thead>
+              <tbody id="metersBody">
+                <tr><td colspan="3" class="meters-empty">Load a clip to see peak, loudness, noise floor and speech-to-noise.</td></tr>
+              </tbody>
+            </table>
+          </aside>
+        </section>
+
+        <!-- ---------- 02 PITCH & CHORDS ---------- -->
+        <section id="panelMusic" class="workbench" role="tabpanel" aria-labelledby="tabMusic" hidden>
+          <div class="audio-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">03 / LIVE</p>
+                <h2>Live tuner &amp; chord finder</h2>
+              </div>
+              <span class="step-mark">MIC</span>
+            </div>
+            <p class="section-copy">Sing, hum or play. The lab shows the note, how many cents sharp or flat you are, and the chord when three or more notes ring together.</p>
+
+            <div class="live-controls">
+              <button id="liveButton" class="button button-primary" type="button">Start listening</button>
+              <label class="inline-field">A4 =<input id="a4Input" type="number" min="415" max="466" step="0.5" value="440"> Hz</label>
+              <label class="inline-field">Sensitivity<input id="liveSensitivity" type="range" min="0" max="100" value="60"></label>
+            </div>
+            <div class="level-meter" aria-hidden="true"><i id="liveLevel"></i></div>
+
+            <div id="tuner" class="tuner is-idle">
+              <div class="tuner-note"><strong id="liveNote">—</strong><span id="liveOctave"></span></div>
+              <div class="tuner-readout"><b id="liveFreq">— Hz</b><span id="liveCents">waiting for sound</span></div>
+              <div class="cents-meter" aria-hidden="true"><div class="cents-scale"></div><i id="centsNeedle"></i></div>
+              <div class="cents-labels" aria-hidden="true"><span>−50¢ flat</span><span>in tune</span><span>sharp +50¢</span></div>
+            </div>
+
+            <div class="live-chord">
+              <span class="result-kicker">CHORD</span>
+              <strong id="liveChord">—</strong>
+              <span id="liveChordNotes">play 3+ notes</span>
+            </div>
+            <div id="chromaBars" class="chroma-bars" aria-label="Pitch-class energy"></div>
+            <canvas id="pitchHistory" class="pitch-history" aria-label="Live pitch history"></canvas>
+            <p class="hint">Tip: for instruments, leave “Browser noise suppression” off — it can erase sustained notes.</p>
+          </div>
+
+          <aside class="profiles-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">04 / CLIP ANALYSIS</p>
+                <h2>What’s in the recording</h2>
+              </div>
+            </div>
+            <p class="section-copy">Detected from the cleaned clip in the Clean studio. Click a chord, a note or the contour to jump there.</p>
+
+            <p id="musicEmpty" class="empty-note">Load or record a clip first. Its notes, chords, key and tempo will appear here.</p>
+
+            <div id="musicResults" hidden>
+              <div class="stat-grid">
+                <div class="stat"><span class="eyebrow">KEY</span><strong id="statKey">—</strong><small id="statKeyNote"></small></div>
+                <div class="stat"><span class="eyebrow">TEMPO</span><strong id="statTempo">—</strong><small id="statTempoNote"></small></div>
+                <div class="stat"><span class="eyebrow">TYPICAL PITCH</span><strong id="statPitch">—</strong><small id="statPitchNote"></small></div>
+                <div class="stat"><span class="eyebrow">RANGE</span><strong id="statRange">—</strong><small id="statRangeNote"></small></div>
+              </div>
+
+              <div class="subhead"><span class="eyebrow">CHORD TIMELINE</span><span id="chordCount" class="count-label"></span></div>
+              <div id="chordTimeline" class="chord-timeline"></div>
+
+              <div class="subhead"><span class="eyebrow">PITCH CONTOUR</span><span class="count-label">NOTES OVER TIME</span></div>
+              <canvas id="pitchContour" class="pitch-contour" aria-label="Pitch contour of the clip"></canvas>
+
+              <div class="subhead"><span class="eyebrow">NOTES</span><span id="noteCount" class="count-label"></span></div>
+              <div class="notes-table-wrap">
+                <table class="notes-table">
+                  <thead><tr><th>Time</th><th>Note</th><th>Hz</th><th>Tuning</th><th>Length</th></tr></thead>
+                  <tbody id="notesBody"></tbody>
+                </table>
+              </div>
+
+              <div class="music-actions">
+                <button id="musicPlayButton" class="text-button" type="button">▶ Play cleaned clip</button>
+                <button id="exportMidiButton" class="text-button" type="button">Export MIDI</button>
+                <button id="exportCsvButton" class="text-button" type="button">Export notes CSV</button>
+                <button id="copyChordsButton" class="text-button" type="button">Copy chord sheet</button>
+                <button id="exportReportButton" class="text-button" type="button">Full report (JSON)</button>
+              </div>
+            </div>
+          </aside>
+        </section>
+
+        <!-- ---------- 03 VOICE ID ---------- -->
+        <section id="panelVoice" class="workbench" role="tabpanel" aria-labelledby="tabVoice" hidden>
+          <div class="audio-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">05 / ANALYZE</p>
+                <h2>Find the voice</h2>
+              </div>
+              <span class="step-mark">A / B</span>
+            </div>
+            <p class="section-copy">Compare the cleaned clip with the voices you’ve enrolled on this device. Enroll at least one sample per character you want to recognise.</p>
+            <div class="voice-actions">
+              <button id="identifyButton" class="button button-primary" type="button" disabled>Identify voice <span aria-hidden="true">↗</span></button>
+              <button id="enrollCurrentButton" class="button button-secondary" type="button" disabled>Use current clip as a sample</button>
+            </div>
+
+            <div id="result" class="result-panel" hidden aria-live="polite">
+              <span class="result-kicker">CLOSEST MATCH</span>
+              <div class="result-line"><strong id="resultName">—</strong><span id="resultScore">—</span></div>
+              <p id="resultNote"></p>
+              <ol id="rankingList" class="ranking" aria-label="Top matches"></ol>
+            </div>
+
+            <div class="how-box">
+              <span class="eyebrow">HOW IT WORKS</span>
+              <p>Each clip becomes a 27-number fingerprint: 24 frequency bands (timbre), brightness, typical pitch and zero-crossing rate. The closest enrolled fingerprint wins. It’s an estimate, not proof of identity.</p>
+            </div>
+          </div>
+
+          <aside class="profiles-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">06 / REFERENCE VOICES</p>
+                <h2>The crew</h2>
+              </div>
+              <span id="profileCount" class="count-label">0 enrolled</span>
+            </div>
+            <p class="section-copy">Add a clear spoken sample for each character. Samples stay in this browser.</p>
+
+            <div class="crew-manager">
+              <label class="eyebrow" for="crewSelect">ACTIVE CREW</label>
+              <div class="crew-switch-row">
+                <select id="crewSelect" aria-label="Choose an active crew"></select>
+                <button id="deleteCrewButton" class="button button-secondary" type="button">Delete</button>
+              </div>
+              <div class="crew-create-row">
+                <input id="crewNameInput" type="text" maxlength="32" placeholder="New crew name" aria-label="New crew name">
+                <button id="createCrewButton" class="button button-primary" type="button">Add crew</button>
+              </div>
+              <div class="crew-audio-actions">
+                <button id="saveCrewAudioButton" class="text-button" type="button">Save cleaned audio to crew</button>
+                <button id="downloadCrewButton" class="text-button" type="button">Download crew</button>
+              </div>
+              <span id="crewAudioStatus" class="crew-audio-status">No saved audio</span>
+            </div>
+
+            <div id="profileList" class="profile-list"></div>
+
+            <div class="enroll-box">
+              <label class="eyebrow" for="characterSelect">ENROLL A REFERENCE CLIP</label>
+              <div class="enroll-controls">
+                <select id="characterSelect" aria-label="Choose a Straw Hat character"></select>
+                <button id="referenceButton" class="button button-secondary" type="button">Add clip</button>
+              </div>
+              <input id="referenceInput" class="visually-hidden" type="file" accept="audio/*">
+            </div>
+
+            <div class="profile-actions">
+              <button id="exportProfilesButton" class="text-button" type="button">Export profiles</button>
+              <button id="importProfilesButton" class="text-button" type="button">Import profiles</button>
+              <input id="importProfilesInput" class="visually-hidden" type="file" accept="application/json,.json">
+            </div>
+            <button id="clearButton" class="clear-button" type="button">Clear all saved samples</button>
+            <div class="privacy-note"><span class="privacy-mark" aria-hidden="true">LOCAL</span><p>Audio fingerprints stay on your device. Backups contain no recordings.</p></div>
+          </aside>
+        </section>
+      </div>
+
+      <footer id="appFootnote" class="footnote" hidden>
+        <span>VOICE MATCHING IS A TIMBRE-BASED ESTIMATE</span>
+        <span>ALL PROCESSING HAPPENS IN YOUR BROWSER</span>
+      </footer>
+    </main>
+  </body>
+</html>
